@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'50a56548e34d3bb037f16381e99f0a2cc60a64eee7273e49cefb163134090e94'>;
+  StorageHashBase<'53cadc7dd65d2bb43709e66da3de58294d0f8450874f2d09569e2681ad07d8e9'>;
 export type ExecutionHash =
   ExecutionHashBase<'adf8dcd0bff9c62abe5dcc7114028c6c9e6428ba78e33e459e8072f315159fe6'>;
 export type ProfileHash =
@@ -403,6 +403,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['Submission']['id'];
     quiz: FieldOutputTypes['public']['Submission']['quiz'];
     quizAnswers: FieldOutputTypes['public']['Submission']['quizAnswers'];
+    quizIntegrity: FieldOutputTypes['public']['Submission']['quizIntegrity'];
     reportCard: FieldOutputTypes['public']['Submission']['reportCard'];
     revisions: FieldOutputTypes['public']['Submission']['revisions'];
     status: FieldOutputTypes['public']['Submission']['status'];
@@ -1052,6 +1053,12 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly quizAnswers: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly quizIntegrity: {
                   readonly dataType: 'pg/json';
                   readonly codecId: 'pg/json@1';
                   readonly nullable: true;
@@ -1762,6 +1769,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
               };
+              readonly quizIntegrity: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
               readonly reportCard: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
@@ -1837,6 +1848,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly quiz: { readonly column: 'quiz' };
                 readonly quizAnswers: { readonly column: 'quizAnswers' };
+                readonly quizIntegrity: { readonly column: 'quizIntegrity' };
                 readonly reportCard: { readonly column: 'reportCard' };
                 readonly revisions: { readonly column: 'revisions' };
                 readonly status: { readonly column: 'status' };

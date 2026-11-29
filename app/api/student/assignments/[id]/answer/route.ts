@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/src/prisma/db";
 import { getCurrentStudentSession } from "@/src/lib/student-auth";
 import { gradeIfNeeded, forStudent } from "@/src/lib/grading";
+import { GRACE_SECONDS, type LeaveKind, type QuizIntegrity } from "@/src/lib/quiz-integrity";
 
 export async function POST(request: Request, ctx: RouteContext<"/api/student/assignments/[id]/answer">) {
   const session = await getCurrentStudentSession();
@@ -42,13 +43,38 @@ export async function POST(request: Request, ctx: RouteContext<"/api/student/ass
     return NextResponse.json({ error: "answers must be a list of strings." }, { status: 400 });
   }
 
-  await db.orm.public.Submission.where({ id: submission.id }).update({ quizAnswers: answers });
+  // How the quiz was taken. Time comes from the server's clock; the rest is
+  // what the page observed, capped and cleaned. Context for the teacher only.
+  const prior = submission.quizIntegrity as QuizIntegrity | null;
+  let quizIntegrity: QuizIntegrity | null = null;
+  if (prior?.startedAt) {
+    const reported = ((body as { integrity?: Record<string, unknown> })?.integrity ?? {}) as Record<string, unknown>;
+    const kinds: LeaveKind[] = ["tab", "window", "fullscreen"];
+    const leaves = (Array.isArray(reported.leaves) ? reported.leaves : [])
+      .filter((l): l is { at: string; kind: LeaveKind } => !!l && kinds.includes((l as { kind: LeaveKind }).kind))
+      .slice(0, 100)
+      .map((l) => ({ at: typeof l.at === "string" ? l.at.slice(0, 30) : "", kind: l.kind }));
+    const num = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(Math.max(0, Math.round(v)), max) : 0);
+    const serverSeconds = Math.round((Date.now() - Date.parse(prior.startedAt)) / 1000);
+    quizIntegrity = {
+      ...prior,
+      submittedAt: new Date().toISOString(),
+      serverSeconds,
+      overTime: serverSeconds > prior.limitSeconds + GRACE_SECONDS,
+      leaves: [...(prior.leaves ?? []), ...leaves].slice(0, 100),
+      pasteAttempts: (prior.pasteAttempts ?? 0) + num(reported.pasteAttempts, 1000),
+      fullscreen: reported.fullscreen === true || prior.fullscreen,
+      perQuestionSeconds: (Array.isArray(reported.perQuestionSeconds) ? reported.perQuestionSeconds : []).slice(0, 10).map((v) => num(v, 3600)),
+    };
+  }
+
+  await db.orm.public.Submission.where({ id: submission.id }).update({ quizAnswers: answers, ...(quizIntegrity ? { quizIntegrity: quizIntegrity as never } : {}) });
 
   // Grade right away so a failed comprehension check is flagged (and the
   // student is asked to explain) before the teacher sees it.
   const graded = await gradeIfNeeded({ ...submission, quizAnswers: answers });
 
   return NextResponse.json({
-    submission: forStudent({ ...submission, quizAnswers: answers, reportCard: graded.reportCard, status: graded.status }),
+    submission: forStudent({ ...submission, quizAnswers: answers, quizIntegrity: quizIntegrity ?? submission.quizIntegrity, reportCard: graded.reportCard, status: graded.status }),
   });
 }

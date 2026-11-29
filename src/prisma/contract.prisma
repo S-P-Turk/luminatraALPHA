@@ -86,6 +86,10 @@ model Submission {
   // teacher can open the original conversation. Stored as given, never
   // fetched: [{ url, addedAt }].
   chatLinks       Json?
+  // How the quiz was taken (quiz lockdown): server start time, time used,
+  // times the student left the page or full screen, blocked pastes. Shown
+  // to the teacher as context, never scored. See src/lib/quiz-integrity.ts.
+  quizIntegrity   Json?
   status          String     @default("submitted")
   createdAt       DateTime   @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt

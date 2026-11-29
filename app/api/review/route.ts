@@ -36,6 +36,7 @@ export async function GET() {
           "studentResponse",
           "revisions",
       "chatLinks",
+      "quizIntegrity",
           "status",
           "createdAt"
         )

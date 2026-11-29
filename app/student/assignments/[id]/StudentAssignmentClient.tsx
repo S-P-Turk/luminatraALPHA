@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Spinner, WorkingNote, AnalyzingCard } from "@/src/components/Spinner";
+import { LockedQuiz, type ReportedIntegrity } from "@/src/components/LockedQuiz";
 import { toast } from "@/src/components/Toaster";
 import { UsesGrid } from "@/src/components/UsesGrid";
 import type { CardUse, UseStance } from "@/src/lib/rules-shared";
@@ -129,7 +130,6 @@ function AssignmentView({ id }: { id: string }) {
   const [addedTranscript, setAddedTranscript] = useState("");
   const [chatLinks, setChatLinks] = useState("");
 
-  const [answers, setAnswers] = useState<string[]>([]);
   const [savingAnswers, setSavingAnswers] = useState(false);
 
   const [response, setResponse] = useState("");
@@ -195,10 +195,6 @@ function AssignmentView({ id }: { id: string }) {
       return;
     }
     setDetail(data);
-    if (data.submission?.quiz?.quiz?.length) {
-      const n = data.submission.quiz.quiz.length;
-      setAnswers((prev) => data.submission.quizAnswers ?? (prev.length === n ? prev : Array(n).fill("")));
-    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -233,15 +229,14 @@ function AssignmentView({ id }: { id: string }) {
     }
   }
 
-  async function handleAnswers(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitQuiz(final: string[], integrity: ReportedIntegrity) {
     setError(null);
     setSavingAnswers(true);
     try {
       const res = await fetch(`/api/student/assignments/${params.id}/answer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers: final, integrity }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -528,70 +523,13 @@ function AssignmentView({ id }: { id: string }) {
         {/* Quiz active, not yet answered */}
         {submission && submission.quiz && !submission.quizAnswers && detail?.assignment.quizOpen && (
           (submission.quiz.quiz.length > 0 && (
-          <form
-            onSubmit={handleAnswers}
-            style={{
-              background: "#fff",
-              border: `1px solid ${colors.border}`,
-              borderRadius: 10,
-              padding: "20px 22px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-            }}
-          >
-            <div>
-              <h2 style={{ fontSize: 16, fontWeight: 700, margin: "0 0 4px" }}>Quick comprehension check</h2>
-              <p style={{ margin: 0, fontSize: 13, color: colors.muted }}>
-                One sentence each, in your own words. Each question is about something you wrote.
-              </p>
-            </div>
-            {submission.quiz.quiz.map((q, i) => (
-              <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label style={{ fontSize: 13, fontWeight: 600 }}>
-                  {i + 1}. {q.question}{" "}
-                  <span style={{ fontWeight: 400, color: colors.muted }}>
-                    (answer in one sentence)
-                  </span>
-                </label>
-                <textarea
-                  required
-                  rows={2}
-                  value={answers[i] ?? ""}
-                  onChange={(e) =>
-                    setAnswers((prev) => {
-                      const next = [...prev];
-                      next[i] = e.target.value;
-                      return next;
-                    })
-                  }
-                  style={inputStyle}
-                />
-                {(answers[i] ?? "").trim().split(/(?<=[.!?])\s+(?=\S)/).filter(Boolean).length > 1 && (
-                  <span style={{ fontSize: 12, color: colors.amber }}>One sentence is enough. Keep just the main point.</span>
-                )}
-              </div>
-            ))}
-            {savingAnswers && <WorkingNote message="Checking your answers…" hint="About 10–20 seconds." />}
-            <button
-              type="submit"
-              disabled={savingAnswers}
-              style={{
-                background: colors.ink,
-                color: "#fff",
-                border: "none",
-                borderRadius: 8,
-                padding: "11px 18px",
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: savingAnswers ? "default" : "pointer",
-                opacity: savingAnswers ? 0.6 : 1,
-                alignSelf: "flex-start",
-              }}
-            >
-              {savingAnswers && <Spinner />} {savingAnswers ? "Saving…" : "Submit answers"}
-            </button>
-          </form>
+            <LockedQuiz
+              assignmentId={params.id}
+              questions={submission.quiz.quiz}
+              alreadyStarted={!!(submission as { quizIntegrity?: { startedAt?: string } | null }).quizIntegrity?.startedAt}
+              saving={savingAnswers}
+              onSubmit={submitQuiz}
+            />
           ))
         )}
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { chatLinkProvider, type ChatLink } from "@/src/lib/chat-links";
+import { integritySummary, type QuizIntegrity } from "@/src/lib/quiz-integrity";
 import { useState } from "react";
 import { scoreLevers, type ScoreCard } from "@/src/lib/scoring";
 import { ContributionMapView } from "./ContributionMapView";
@@ -44,6 +45,7 @@ export type ReviewSubmission = {
   createdAt: string;
   revisions?: { at: string; score: number | null }[] | null;
   chatLinks?: ChatLink[] | null;
+  quizIntegrity?: QuizIntegrity | null;
 };
 
 // The separate reasons a submission can be flagged, in display order. Flags
@@ -212,6 +214,12 @@ export function ReviewCard({
               {chatLinkProvider(l.url)} ↗
             </a>
           ))}
+        </div>
+      )}
+
+      {s.quizAnswers != null && integritySummary(s.quizIntegrity) && (
+        <div style={{ fontSize: 12, marginTop: 6, color: integritySummary(s.quizIntegrity)!.notable ? colors.amber : colors.muted }}>
+          Quiz conditions: {integritySummary(s.quizIntegrity)!.text}
         </div>
       )}
 

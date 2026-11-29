@@ -920,6 +920,13 @@
                   "kind": "scalar"
                 }
               },
+              "quizIntegrity": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
               "reportCard": {
                 "nullable": true,
                 "type": {
@@ -1039,6 +1046,9 @@
                 },
                 "quizAnswers": {
                   "column": "quizAnswers"
+                },
+                "quizIntegrity": {
+                  "column": "quizIntegrity"
                 },
                 "reportCard": {
                   "column": "reportCard"
@@ -1806,6 +1816,11 @@
                   "dataType": "pg/json",
                   "nullable": true
                 },
+                "quizIntegrity": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "nullable": true
+                },
                 "reportCard": {
                   "codecId": "pg/json@1",
                   "dataType": "pg/json",
@@ -1981,7 +1996,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "50a56548e34d3bb037f16381e99f0a2cc60a64eee7273e49cefb163134090e94"
+    "storageHash": "53cadc7dd65d2bb43709e66da3de58294d0f8450874f2d09569e2681ad07d8e9"
   },
   "execution": {
     "executionHash": "adf8dcd0bff9c62abe5dcc7114028c6c9e6428ba78e33e459e8072f315159fe6",
