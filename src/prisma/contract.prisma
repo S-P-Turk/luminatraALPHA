@@ -82,6 +82,10 @@ model Submission {
   // Earlier versions the student replaced by revising after seeing their
   // score: [{ at, score, assignmentText, transcript }]. Kept for the teacher.
   revisions       Json?
+  // Share links to the student's AI chats (ChatGPT, Claude, Gemini...) so the
+  // teacher can open the original conversation. Stored as given, never
+  // fetched: [{ url, addedAt }].
+  chatLinks       Json?
   status          String     @default("submitted")
   createdAt       DateTime   @default(now()) @onCreate(now())
   updatedAt       temporal.UpdatedAt

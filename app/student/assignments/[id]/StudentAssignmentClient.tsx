@@ -32,6 +32,28 @@ type Result = {
 
 type Rules = { uses?: Partial<Record<CardUse, UseStance>>; allowed: string[]; notAllowed: string[]; disclose: string };
 
+// Optional share links to the AI chats, so the teacher can open the original.
+function ChatLinksField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+      <label htmlFor="chat-links" style={{ fontSize: 13, fontWeight: 600 }}>
+        Links to your AI chats <span style={{ fontWeight: 400, color: colors.muted }}>(optional, one per line)</span>
+      </label>
+      <textarea
+        id="chat-links"
+        rows={2}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="https://chatgpt.com/share/… or https://claude.ai/share/…"
+        style={inputStyle}
+      />
+      <span style={{ fontSize: 12, color: colors.muted }}>
+        Use your AI tool&apos;s Share button. Your teacher can open the original chat to see it matches what you pasted.
+      </span>
+    </div>
+  );
+}
+
 // Sent as the transcript when a student clicks "No AI submission". The
 // analysis recognizes it (noAiUsed) and scores without a model call.
 const NO_AI_TRANSCRIPT = 'No AI used for this assignment (the student clicked "No AI submission").';
@@ -105,6 +127,7 @@ function AssignmentView({ id }: { id: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [revising, setRevising] = useState(false);
   const [addedTranscript, setAddedTranscript] = useState("");
+  const [chatLinks, setChatLinks] = useState("");
 
   const [answers, setAnswers] = useState<string[]>([]);
   const [savingAnswers, setSavingAnswers] = useState(false);
@@ -186,7 +209,11 @@ function AssignmentView({ id }: { id: string }) {
       const res = await fetch(`/api/student/assignments/${params.id}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(revising ? { assignmentText, addedTranscript } : { assignmentText, transcript: noAi ? NO_AI_TRANSCRIPT : transcript }),
+        body: JSON.stringify(
+          revising
+            ? { assignmentText, addedTranscript, chatLinks }
+            : { assignmentText, transcript: noAi ? NO_AI_TRANSCRIPT : transcript, chatLinks: noAi ? "" : chatLinks }
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -198,6 +225,7 @@ function AssignmentView({ id }: { id: string }) {
       const wasRevision = revising;
       setRevising(false);
       setAddedTranscript("");
+      setChatLinks("");
       setDetail((d) => (d ? { ...d, submission: data.submission } : d));
       toast(wasRevision ? "Revision received. Analyzing it now." : "Submitted. Analyzing it now.");
     } finally {
@@ -371,6 +399,7 @@ function AssignmentView({ id }: { id: string }) {
                     style={inputStyle}
                   />
                 </div>
+                <ChatLinksField value={chatLinks} onChange={setChatLinks} />
               </>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -410,6 +439,7 @@ function AssignmentView({ id }: { id: string }) {
                     style={inputStyle}
                   />
                 )}
+                {!noAi && <ChatLinksField value={chatLinks} onChange={setChatLinks} />}
               </div>
             )}
 

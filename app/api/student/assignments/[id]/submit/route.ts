@@ -1,3 +1,4 @@
+import { mergeChatLinks, parseChatLinks } from "@/src/lib/chat-links";
 import { NextResponse } from "next/server";
 import { db } from "@/src/prisma/db";
 import { getCurrentStudentSession } from "@/src/lib/student-auth";
@@ -60,6 +61,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/student/ass
     return NextResponse.json({ submission: forStudent({ ...existing, status: ANALYZING, reportCard: null }) }, { status: 202 });
   }
 
+  const links = parseChatLinks(field("chatLinks"));
+  if (links.error) return NextResponse.json({ error: links.error }, { status: 400 });
+
   const assignmentText = field("assignmentText");
   if (!assignmentText) {
     return NextResponse.json({ error: "Paste the assignment text you're submitting." }, { status: 400 });
@@ -83,6 +87,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/student/ass
       studentEmail: session.email,
       assignmentText,
       transcript,
+      chatLinks: links.urls.length ? (mergeChatLinks(null, links.urls) as never) : null,
       status: ANALYZING,
     });
     after(() => analyzeSubmission(created.id));
@@ -133,6 +138,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/student/ass
     status: ANALYZING,
     studentResponse: null,
     revisions: revisions as never,
+    chatLinks: links.urls.length ? (mergeChatLinks(existing.chatLinks, links.urls) as never) : (existing.chatLinks as never),
   });
   after(() => analyzeSubmission(existing.id));
   const updated = await db.orm.public.Submission.where({ id: existing.id }).first();

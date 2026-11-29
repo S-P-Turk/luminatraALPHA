@@ -36,6 +36,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/classes/[id
       "reportCard",
       "studentResponse",
       "revisions",
+      "chatLinks",
       "status",
       "createdAt",
       "updatedAt"

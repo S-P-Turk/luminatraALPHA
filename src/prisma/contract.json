@@ -875,6 +875,13 @@
                   "kind": "scalar"
                 }
               },
+              "chatLinks": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
               "classId": {
                 "nullable": false,
                 "type": {
@@ -1014,6 +1021,9 @@
                 },
                 "assignmentText": {
                   "column": "assignmentText"
+                },
+                "chatLinks": {
+                  "column": "chatLinks"
                 },
                 "classId": {
                   "column": "classId"
@@ -1755,6 +1765,11 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "chatLinks": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "nullable": true
+                },
                 "classId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -1966,7 +1981,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b7cc40e015832e637e397efd8001f3542abb2f6f895f0eb8b099a12a34841e47"
+    "storageHash": "50a56548e34d3bb037f16381e99f0a2cc60a64eee7273e49cefb163134090e94"
   },
   "execution": {
     "executionHash": "adf8dcd0bff9c62abe5dcc7114028c6c9e6428ba78e33e459e8072f315159fe6",

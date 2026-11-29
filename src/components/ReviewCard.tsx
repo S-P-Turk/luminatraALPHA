@@ -1,5 +1,6 @@
 "use client";
 
+import { chatLinkProvider, type ChatLink } from "@/src/lib/chat-links";
 import { useState } from "react";
 import { scoreLevers, type ScoreCard } from "@/src/lib/scoring";
 import { ContributionMapView } from "./ContributionMapView";
@@ -42,6 +43,7 @@ export type ReviewSubmission = {
   status: string;
   createdAt: string;
   revisions?: { at: string; score: number | null }[] | null;
+  chatLinks?: ChatLink[] | null;
 };
 
 // The separate reasons a submission can be flagged, in display order. Flags
@@ -199,6 +201,17 @@ export function ReviewCard({
           Revised {s.revisions!.length}× after seeing the score
           {s.revisions!.some((r) => (r as { addedChat?: boolean }).addedChat) ? " (added AI chat)" : ""}:{" "}
           {s.revisions!.map((r) => (r.score == null ? "–" : r.score)).join(" → ")} → {card?.score ?? "–"}
+        </div>
+      )}
+
+      {(s.chatLinks?.length ?? 0) > 0 && (
+        <div style={{ fontSize: 12, color: colors.muted, marginTop: 6, display: "flex", flexWrap: "wrap", gap: "2px 10px" }}>
+          <span>Original AI chats:</span>
+          {s.chatLinks!.map((l) => (
+            <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: colors.accent }}>
+              {chatLinkProvider(l.url)} ↗
+            </a>
+          ))}
         </div>
       )}
 

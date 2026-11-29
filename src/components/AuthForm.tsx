@@ -22,7 +22,7 @@ const label: React.CSSProperties = { fontSize: 13, fontWeight: 600, display: "bl
 // Two-step sign-in shared by teachers and students: email first, then
 // either the password, or creating one (new accounts, and accounts from
 // before passwords existed).
-export function AuthForm({ role }: { role: Role }) {
+export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean }) {
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -102,6 +102,29 @@ export function AuthForm({ role }: { role: Role }) {
       setError("Couldn't reach the server. Check your connection and try again.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  const [demoBusy, setDemoBusy] = useState(false);
+  async function tryDemo() {
+    setDemoBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Couldn't start the demo.");
+        setDemoBusy(false);
+        return;
+      }
+      window.location.assign(role === "teacher" ? "/classes" : "/student");
+    } catch {
+      setError("Couldn't reach the server. Check your connection and try again.");
+      setDemoBusy(false);
     }
   }
 
@@ -349,6 +372,32 @@ export function AuthForm({ role }: { role: Role }) {
             </span>
           )}
         </div>
+        {demo && step === "email" && (
+          <div style={{ borderTop: "1px solid var(--lum-border, #E4E0D6)", marginTop: 4, paddingTop: 16, display: "flex", flexDirection: "column", gap: 6 }}>
+            <button
+              type="button"
+              onClick={() => void tryDemo()}
+              disabled={demoBusy}
+              style={{
+                background: "#fff",
+                color: "var(--lum-ink, #1F1D1A)",
+                border: "1px solid var(--lum-ink, #1F1D1A)",
+                borderRadius: 8,
+                padding: "10px 14px",
+                fontSize: 14,
+                fontWeight: 600,
+                cursor: demoBusy ? "default" : "pointer",
+              }}
+            >
+              {demoBusy ? "Starting the demo…" : role === "teacher" ? "Try it as a demo professor" : "Try it as a demo student"}
+            </button>
+            <span style={{ fontSize: 12, color: "var(--lum-muted)", textAlign: "center" }}>
+              {role === "teacher"
+                ? "No account needed. Opens a shared demo course (WR 152) that every demo student submits to."
+                : "No account needed. Creates a fresh demo student in the WR 152 demo course."}
+            </span>
+          </div>
+        )}
       </form>
     </main>
   );

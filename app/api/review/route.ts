@@ -35,6 +35,7 @@ export async function GET() {
           "reportCard",
           "studentResponse",
           "revisions",
+      "chatLinks",
           "status",
           "createdAt"
         )

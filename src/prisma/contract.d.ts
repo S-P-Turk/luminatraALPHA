@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b7cc40e015832e637e397efd8001f3542abb2f6f895f0eb8b099a12a34841e47'>;
+  StorageHashBase<'50a56548e34d3bb037f16381e99f0a2cc60a64eee7273e49cefb163134090e94'>;
 export type ExecutionHash =
   ExecutionHashBase<'adf8dcd0bff9c62abe5dcc7114028c6c9e6428ba78e33e459e8072f315159fe6'>;
 export type ProfileHash =
@@ -397,6 +397,7 @@ export namespace Models {
   export type public_Submission = {
     assignmentId: FieldOutputTypes['public']['Submission']['assignmentId'];
     assignmentText: FieldOutputTypes['public']['Submission']['assignmentText'];
+    chatLinks: FieldOutputTypes['public']['Submission']['chatLinks'];
     classId: FieldOutputTypes['public']['Submission']['classId'];
     createdAt: FieldOutputTypes['public']['Submission']['createdAt'];
     id: FieldOutputTypes['public']['Submission']['id'];
@@ -1012,6 +1013,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly chatLinks: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly classId: {
@@ -1727,6 +1734,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly chatLinks: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
               readonly classId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1820,6 +1831,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly assignmentId: { readonly column: 'assignmentId' };
                 readonly assignmentText: { readonly column: 'assignmentText' };
+                readonly chatLinks: { readonly column: 'chatLinks' };
                 readonly classId: { readonly column: 'classId' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
