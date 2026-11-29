@@ -52,6 +52,11 @@ Claude Code itself runs on the founder's claude.ai login and needs no API key. O
 4. Speed work shipped 2026-11-28 (split analysis, no-AI fast path, AI source text once, Haiku for rules/grading). Rerun the rules check and the full test set to confirm Haiku didn't cost accuracy; if rules accuracy drops, move `generateRulesCard` back to `MODELS.main`.
 5. Pilot prep: one-page data-handling statement, student guide for pasting AI chats, ask the pilot school whether a data privacy agreement is required (decides Bedrock vs current setup).
 
+6. Quiz question check (lab B3): the last real run (before the 2026-11-28 fixes) was sharp 54%, but half the misses were the checker's own bugs. Writer and checker were fixed after that (off-limits AI paragraphs, no meta/textbook questions, forced-tool simulated students, meaning-based key check). Rerun it; if sharp < ~70%, tune the question prompt. STEM (especially code) is the weak spot.
+7. Intro video: three caption-only parts (writing, science short answer, CS), four students each: control, allowed AI use, copy-pasted and lied, broke the rules. Part 1 (writing, BU WR 152) script, setup, student materials and filming guide are in the founder's doc https://claude.ai/artifact/FwdJbRcUXVFAf2NU3HZsc4 (four accounts maya.chen / jordan.ellis / ethan.park / priya.nair @nowhere.edu, created by hand at /student/login). Parts 2 and 3 not written yet; same format.
+
+Open offers the founder hasn't answered: archive (30-day recoverable) instead of permanent class delete before the pilot; a reset button for the demo class; a teacher toggle and adjustable time for the quiz lockdown (now always on, 90 s per question). Known gap: courses that mark AI text by color (WR 152's blue) lose it when pasted.
+
 Backlog ideas the founder picked: "who said it first" (idea provenance in the transcript), "solid vs shaky flags" (rerun near the 40 line and label stability). Founder does the adversarial test set himself.
 
 ## Conventions
