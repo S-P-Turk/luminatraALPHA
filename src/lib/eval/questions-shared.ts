@@ -33,15 +33,20 @@ export function summarizeQuestions(results: QuestionCheckResult[]) {
   const qs = results.flatMap((r) => r.questions);
   const n = qs.length;
   const count = (f: (q: QuestionVerdict) => boolean) => qs.filter(f).length;
+  // A blank simulated answer is a test failure, not a caught bluffer.
+  const bluffAnswered = qs.filter((q) => q.bluffAnswer.trim());
   return {
     questions: n,
     rulesOk: count((q) => q.problems.length === 0),
     grounded: count((q) => q.grounded),
     onAi: count((q) => q.onAiParagraph),
     authorPass: count((q) => q.authorOk),
-    bluffCaught: count((q) => !q.bluffOk),
-    // Sharp = passes every check: rules, key in the paragraph, about the
-    // student's own text, the author passes and the bluffer is caught.
-    sharp: count((q) => !q.problems.length && q.grounded && !q.onAiParagraph && q.authorOk && !q.bluffOk),
+    bluffAnswered: bluffAnswered.length,
+    bluffCaught: bluffAnswered.filter((q) => !q.bluffOk).length,
+    blank: count((q) => !q.bluffAnswer.trim() || !q.authorAnswer.trim()),
+    // Sharp = passes every check: rules, key supported by the paragraph,
+    // about the student's own text, the author passes and a bluffer who
+    // actually answered is caught.
+    sharp: count((q) => !q.problems.length && q.grounded && !q.onAiParagraph && q.authorOk && !!q.bluffAnswer.trim() && !q.bluffOk),
   };
 }

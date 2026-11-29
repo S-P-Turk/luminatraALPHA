@@ -69,11 +69,12 @@ export function QuestionCheck() {
   const errored = rows.filter((r) => r.state === "error");
   const s = summarizeQuestions(done.map((r) => r.result!));
   const p = (n: number) => (s.questions ? `${Math.round((n / s.questions) * 100)}%` : "—");
+  const caughtPct = s.bluffAnswered ? `${Math.round((s.bluffCaught / s.bluffAnswered) * 100)}%` : "—";
   const cost = done.reduce((n, r) => n + (r.result!.costUsd ?? 0), 0);
   // A question's verdict, worst first.
   const verdict = (q: QuestionCheckResult["questions"][number]) =>
-    q.problems.length ? "breaks rules" : !q.authorOk ? "author failed" : q.bluffOk ? "bluffable" : q.onAiParagraph ? "on AI text" : !q.grounded ? "key not in ¶" : "sharp";
-  const color = (v: string) => (v === "sharp" ? K.sage : v === "breaks rules" || v === "author failed" ? K.clay : K.sig);
+    !q.authorAnswer.trim() || !q.bluffAnswer.trim() ? "no sim answer" : q.problems.length ? "breaks rules" : !q.authorOk ? "author failed" : q.bluffOk ? "bluffable" : q.onAiParagraph ? "on AI text" : !q.grounded ? "key unsupported" : "sharp";
+  const color = (v: string) => (v === "sharp" ? K.sage : v === "breaks rules" || v === "author failed" || v === "no sim answer" ? K.clay : K.sig);
   const caseRank = (r: Row) => {
     if (r.state === "error") return 0;
     if (!r.result) return 9;
@@ -85,7 +86,7 @@ export function QuestionCheck() {
   function copyResults() {
     const lines = [
       `Quiz question check: ${done.length}/${rows.length} cases, ${s.questions} questions`,
-      `sharp ${s.sharp} (${p(s.sharp)}) · author passes ${p(s.authorPass)} · bluffer caught ${p(s.bluffCaught)} · rules ok ${p(s.rulesOk)} · key in paragraph ${p(s.grounded)} · on AI text ${s.onAi}`,
+      `sharp ${s.sharp} (${p(s.sharp)}) · author passes ${p(s.authorPass)} · bluffer caught ${caughtPct} of ${s.bluffAnswered} answered · rules ok ${p(s.rulesOk)} · key supported ${p(s.grounded)} · on AI text ${s.onAi} · blank sim answers ${s.blank}`,
       "",
       ...sorted.flatMap((r) =>
         r.state === "error"
@@ -111,7 +112,7 @@ export function QuestionCheck() {
         {done.length > 0 && <Btn onClick={copyResults}>copy results</Btn>}
         {savedAt && <span style={{ fontFamily: K.mono, fontSize: 12, color: K.sage }}>showing run from {savedAt}</span>}
         <span style={{ fontFamily: K.mono, fontSize: 12, color: K.mute }}>
-          writes the 2 questions for each case, then a student who did the work and one who only knows the topic answer them. ~150 calls, about $0.50.
+          writes the 2 questions for each case, then a student who did the work and one who only knows the topic answer them. ~170 calls, about $0.50.
         </span>
       </div>
 
@@ -120,10 +121,11 @@ export function QuestionCheck() {
           <span>{done.length}/{rows.length} cases · {s.questions} questions</span>
           <span style={{ color: K.sage }}>sharp {s.sharp} ({p(s.sharp)})</span>
           <span style={{ color: s.authorPass < s.questions ? K.clay : K.sage }}>author passes {p(s.authorPass)}</span>
-          <span style={{ color: K.fg }}>bluffer caught {p(s.bluffCaught)}</span>
+          <span style={{ color: K.fg }}>bluffer caught {caughtPct} of {s.bluffAnswered}</span>
           <span style={{ color: s.rulesOk < s.questions ? K.sig : K.mute }}>rules ok {p(s.rulesOk)}</span>
-          <span style={{ color: s.grounded < s.questions ? K.sig : K.mute }}>key in paragraph {p(s.grounded)}</span>
+          <span style={{ color: s.grounded < s.questions ? K.sig : K.mute }}>key supported {p(s.grounded)}</span>
           <span style={{ color: s.onAi ? K.sig : K.mute }}>asked about AI text {s.onAi}</span>
+          <span style={{ color: s.blank ? K.clay : K.mute }}>blank sim answers {s.blank}</span>
           <span style={{ color: K.mute }}>{usd(cost)}</span>
         </div>
       )}

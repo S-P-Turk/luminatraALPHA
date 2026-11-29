@@ -51,8 +51,9 @@ const QUESTIONS_PROMPT = `You are part of an academic integrity tool. A student 
 1. From the transcript, determine which parts of the work the student did themselves (not taken from an AI reply). List them in claimed_unassisted_areas (short phrases). If no AI was used, that is the whole submission.
 
 2. Write exactly 2 questions. Rules for each question:
-   - It is about ONE specific numbered paragraph of the submitted work, from the parts the student did themselves. Set paragraph to that number. Use two different paragraphs when there are two or more.
-   - Target the most specific thing in that paragraph that only its author would know: a reasoning step ("why does X lead to Y in your argument"), a concrete detail, number, name or example they used, or what a source they cite actually says. Prefer the paragraph's key claim over a side detail.
+   - It is about ONE specific numbered paragraph of the submitted work, from the parts the student did themselves. Set paragraph to that number. Never ask about a paragraph listed under OFF-LIMITS PARAGRAPHS (it closely matches text from the AI chat). Use two different paragraphs when the student wrote two or more; if they wrote only one, both questions may be about it, on different points.
+   - Ask about what only THIS student's work contains, not what anyone who studied the subject knows. Good targets: a number, example, name or quote they chose; a step in their own reasoning or argument and why it follows; a specific choice in their code (why this starting value, what this branch handles) or their solution (what they wrote at a given step); what a source they cite actually says. Bad targets: standard facts, definitions or textbook results ("what does the integral converge to", "why can't correlation show causation", "what does denaturing do"), which a student who skipped the work can still answer.
+   - Never ask about the submission itself (why they included a paragraph, how it is organized, which parts came from AI).
    - It has ONE correct answer, found in the student's own paragraph (or in the source that paragraph cites). Write that answer in answer_key: one sentence, in plain words, taken from what the student wrote.
    - The student must be able to answer in ONE sentence. Ask one thing only: no two-part questions, no "and why", no lists.
    - Never hypothetical or opinion: no "what would you", "how might you", "do you think", "if you were", "what would you change", "what else could", no questions about what they would research, verify or do next. Every question asks about what the student already wrote.
@@ -229,17 +230,66 @@ export async function analyzeSubmission(transcript: string, syllabus: string, su
   return fillPassageSources(analysis, submissionText);
 }
 
+const META = /\b(why did you (include|add|put)|this (first|second|third|last) paragraph|which (part|parts|paragraph)s? (came|come) from|organi[sz]e your)\b/i;
+
+const contentWords = (t: string) =>
+  new Set(
+    t
+      .toLowerCase()
+      .replace(/[^a-z0-9.\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4)
+  );
+
+/** Share of a's content words (4+ letters) that also appear in b. */
+export function wordShare(a: string, b: string): number {
+  const wa = contentWords(a);
+  if (!wa.size) return 0;
+  const wb = contentWords(b);
+  let hit = 0;
+  for (const w of wa) if (wb.has(w)) hit++;
+  return hit / wa.size;
+}
+
+const SPEAKER = /^\s*(user|student|me|you|human|i|ai|assistant|chatgpt|gpt|claude|gemini|copilot|bard|bot)\s*:/i;
+const AI_SPEAKER = /^\s*(ai|assistant|chatgpt|gpt|claude|gemini|copilot|bard|bot)\s*:/i;
+
+/** Text of the AI's turns in a transcript (empty if speakers aren't labeled). */
+export function assistantTurns(transcript: string): string {
+  const out: string[] = [];
+  let inAi = false;
+  for (const line of transcript.split("\n")) {
+    if (SPEAKER.test(line)) inAi = AI_SPEAKER.test(line);
+    if (inAi) out.push(line);
+  }
+  return out.join("\n");
+}
+
+/**
+ * Paragraph numbers whose wording mostly comes from the AI's replies: the
+ * quiz shouldn't ask the student to explain text they didn't write.
+ */
+export function aiSourcedParagraphs(transcript: string, submissionText: string): number[] {
+  const ai = assistantTurns(transcript);
+  if (!ai.trim()) return [];
+  return splitParagraphs(submissionText)
+    .filter((p) => wordShare(p.text, ai) >= 0.6)
+    .map((p) => p.index);
+}
+
 const HYPOTHETICAL = /\b(would you|could you|should you|might you|will you|do you think|in your (opinion|view)|if you were|if you had|how might|what would|what could|imagine|what else|next step|want to (verify|research|check|know))\b/i;
 const sentences = (t: string) => t.trim().split(/(?<=[.!?])\s+(?=[A-Z"“])/).filter(Boolean).length;
 
 /** Problems that make a question unfit, in words the model can act on. */
-export function questionProblems(quiz: QuizQuestion[], paragraphCount: number): string[] {
+export function questionProblems(quiz: QuizQuestion[], paragraphCount: number, offLimits: number[] = []): string[] {
   const out: string[] = [];
   if (quiz.length !== 2) out.push(`Write exactly 2 questions (got ${quiz.length}).`);
   quiz.forEach((q, i) => {
     const n = `Question ${i + 1}`;
     if (!q.question?.trim()) out.push(`${n} is empty.`);
     if (HYPOTHETICAL.test(q.question ?? "")) out.push(`${n} is hypothetical or asks for an opinion; ask about what the student already wrote.`);
+    if (META.test(q.question ?? "")) out.push(`${n} asks about the submission itself; ask about its content.`);
+    if (q.paragraph && offLimits.includes(q.paragraph)) out.push(`${n} is about paragraph ${q.paragraph}, which matches the AI chat; pick a paragraph the student wrote.`);
     if ((q.question ?? "").split(/\s+/).length > 35) out.push(`${n} is too long; keep it under 30 words.`);
     if ((q.question ?? "").split("?").length > 2) out.push(`${n} asks more than one thing.`);
     if (/\b(two|2) sentences\b/i.test(q.question ?? "")) out.push(`${n} asks for two sentences; it must be answerable in one.`);
@@ -248,8 +298,9 @@ export function questionProblems(quiz: QuizQuestion[], paragraphCount: number): 
     if (paragraphCount > 0 && !(Number.isInteger(q.paragraph) && q.paragraph! >= 1 && q.paragraph! <= paragraphCount))
       out.push(`${n} doesn't name a paragraph from 1 to ${paragraphCount}.`);
   });
-  if (paragraphCount >= 2 && quiz.length === 2 && quiz[0].paragraph === quiz[1].paragraph)
-    out.push("Both questions are about the same paragraph; use two different ones.");
+  const ownParagraphs = paragraphCount - offLimits.filter((n) => n >= 1 && n <= paragraphCount).length;
+  if (ownParagraphs >= 2 && quiz.length === 2 && quiz[0].paragraph === quiz[1].paragraph)
+    out.push("Both questions are about the same paragraph; the student wrote more than one, so use two different ones.");
   return out;
 }
 
@@ -265,7 +316,14 @@ export async function writeQuizQuestions(
 ): Promise<Pick<QuizResult, "claimed_unassisted_areas" | "quiz">> {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Server is missing ANTHROPIC_API_KEY.");
   const paragraphCount = submissionText ? splitParagraphs(submissionText).length : 0;
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: userContent(transcript, syllabus, submissionText) }];
+  const offLimits = submissionText ? aiSourcedParagraphs(transcript, submissionText) : [];
+  // Never mark every paragraph off-limits: if the whole thing matches the
+  // chat, the writer still needs something to ask about.
+  const banned = offLimits.length < paragraphCount ? offLimits : [];
+  const note = banned.length
+    ? `\n\n---\n\nOFF-LIMITS PARAGRAPHS (closely match the AI chat; don't ask about them): ${banned.join(", ")}`
+    : "";
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: userContent(transcript, syllabus, submissionText) + note }];
   let best: Pick<QuizResult, "claimed_unassisted_areas" | "quiz"> | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const message = await callClaude("analysis", {
@@ -281,7 +339,7 @@ export async function writeQuizQuestions(
     const r = toolUse.input as Partial<Pick<QuizResult, "claimed_unassisted_areas" | "quiz">>;
     const quiz = (r.quiz ?? []).slice(0, 2).map((q) => ({ ...q, expected_length: "one_sentence" as const }));
     best = { claimed_unassisted_areas: r.claimed_unassisted_areas ?? [], quiz };
-    const problems = questionProblems(quiz, paragraphCount);
+    const problems = questionProblems(quiz, paragraphCount, banned);
     if (!problems.length) break;
     messages.push(
       { role: "assistant", content: [toolUse] },
