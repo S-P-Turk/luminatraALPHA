@@ -393,8 +393,8 @@ export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean })
             </button>
             <span style={{ fontSize: 12, color: "var(--lum-muted)", textAlign: "center" }}>
               {role === "teacher"
-                ? "No account needed. Opens a shared demo course (WR 152) that every demo student submits to."
-                : "No account needed. Creates a fresh demo student in the WR 152 demo course."}
+                ? "No account needed. Opens a shared demo course (WR 152)."
+                : "No account needed. Creates a fresh demo student; join a class with its code."}
             </span>
           </div>
         )}

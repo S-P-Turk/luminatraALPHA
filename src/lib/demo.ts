@@ -72,11 +72,34 @@ export async function ensureDemoWorld() {
   return { teacher, cls };
 }
 
-/** A student account enrolled in the demo class, created if missing. */
-export async function ensureDemoStudent(email: string, name: string, classId: number) {
+/** A student account, created if missing, and enrolled in a class if one is given. */
+export async function ensureDemoStudent(email: string, name: string, classId?: number) {
   let student = await db.orm.public.Student.where({ email }).first();
   if (!student) student = await db.orm.public.Student.create({ email, name });
-  const enrolled = await db.orm.public.Enrollment.where({ classId, studentEmail: email }).first();
-  if (!enrolled) await db.orm.public.Enrollment.create({ classId, studentEmail: email, studentName: student.name });
+  if (classId != null) {
+    const enrolled = await db.orm.public.Enrollment.where({ classId, studentEmail: email }).first();
+    if (!enrolled) await db.orm.public.Enrollment.create({ classId, studentEmail: email, studentName: student.name });
+  }
   return student;
+}
+
+const DEMO_STUDENT = /^demo-[0-9a-f]{6}@nowhere\.edu$/;
+
+/**
+ * Removes the one-click demo students (demo-xxxxxx@nowhere.edu) from the WR
+ * 152 demo class. Only their enrollment goes; their accounts and any work
+ * they submitted stay, as when a student leaves a class.
+ */
+export async function removeDemoStudentsFromClass(): Promise<number> {
+  const teacher = await db.orm.public.Teacher.where({ email: TEACHER_EMAIL }).first();
+  if (!teacher) return 0;
+  const cls = await db.orm.public.Class.where({ teacherId: teacher.id, name: CLASS_NAME }).first();
+  if (!cls) return 0;
+  const rows = await db.orm.public.Enrollment.where({ classId: cls.id }).select("studentEmail").all();
+  let removed = 0;
+  for (const r of rows) {
+    if (!DEMO_STUDENT.test(r.studentEmail)) continue;
+    removed += await db.orm.public.Enrollment.where({ classId: cls.id, studentEmail: r.studentEmail }).deleteAndCount();
+  }
+  return removed;
 }

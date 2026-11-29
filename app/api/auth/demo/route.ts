@@ -9,8 +9,8 @@ import { DEMO_SIGN_IN, ensureDemoStudent, ensureDemoWorld, TEACHER_EMAIL } from 
 // One-click demo sign-in, no email or password.
 //   teacher: signs in as the shared demo professor, who sees every demo
 //            student's work in the WR 152 class.
-//   student: creates a fresh demo student each time, enrolled in WR 152, so
-//            visitors never share a submission or a resubmission.
+//   student: creates a fresh demo student each time, in no class; they join
+//            one with its class code, like a real student.
 export async function POST(request: Request) {
   if (!DEMO_SIGN_IN) return NextResponse.json({ error: "Demo sign-in is turned off." }, { status: 404 });
   const body = await request.json().catch(() => null);
@@ -18,16 +18,16 @@ export async function POST(request: Request) {
   if (!role) return NextResponse.json({ error: "Unknown role." }, { status: 400 });
 
   try {
-    const { cls } = await ensureDemoWorld();
     const store = await cookies();
     if (role === "teacher") {
+      await ensureDemoWorld();
       store.set(TEACHER_COOKIE, signSession({ role: "teacher", email: TEACHER_EMAIL }), SESSION_COOKIE_OPTIONS);
       return NextResponse.json({ ok: true });
     }
     const tag = randomBytes(3).toString("hex").toUpperCase();
     const email = `demo-${tag.toLowerCase()}@nowhere.edu`;
     const name = `Demo Student ${tag}`;
-    await ensureDemoStudent(email, name, cls.id);
+    await ensureDemoStudent(email, name);
     store.set(STUDENT_COOKIE, signSession({ role: "student", name, email }), SESSION_COOKIE_OPTIONS);
     return NextResponse.json({ ok: true });
   } catch (e) {
