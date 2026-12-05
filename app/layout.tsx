@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Inter, Source_Serif_4 } from "next/font/google";
+import { Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 import { AppHeader } from "@/src/components/AppHeader";
 import { Toaster } from "@/src/components/Toaster";
 
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
+const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Luminatra — AI use analyzer for courses",
+  title: "Luminatra: see how your students really used AI",
   description:
     "Students disclose how they used AI; Luminatra checks it against the syllabus and their understanding, and suggests follow-ups for teachers to review.",
 };
