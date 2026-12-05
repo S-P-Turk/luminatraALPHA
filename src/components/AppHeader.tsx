@@ -3,16 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "./LogoMark";
 
 type Session = { teacher: string | null; student: { name: string; email: string } | null; admin: boolean };
 
 function Wordmark() {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
-        <circle cx="11" cy="11" r="10" fill="var(--lum-ink)" />
-        <path d="M11 4.5 L12.6 9.4 L17.5 11 L12.6 12.6 L11 17.5 L9.4 12.6 L4.5 11 L9.4 9.4 Z" fill="#f2d8a7" />
-      </svg>
+      <LogoMark size={22} />
       <span
         style={{
           fontFamily: "var(--font-serif), Georgia, serif",
