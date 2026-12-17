@@ -14,7 +14,11 @@ import { computeReliance, LEVEL_WEIGHT, type RelianceResult } from "./reliance";
 // v3: AI reliance (ideas + wording, per paragraph) replaces copied-text share;
 //     comprehension becomes the heaviest signal.
 // v3.1: reliance labels capped by measured overlap with the AI source.
-export const SCORING_VERSION = "v3.1";
+// v3.2: a weak comprehension check on its own never sends a submission to
+//     review. Without any AI-reliance or syllabus-rule concern, the score is
+//     held just under the review line. The quiz still counts in full once
+//     another signal is present.
+export const SCORING_VERSION = "v3.2";
 
 export const WEIGHTS = { comprehension: 45, reliance: 30, policy: 25 } as const;
 
@@ -24,6 +28,10 @@ export const REVIEW_THRESHOLD = 40;
 // Undisclosed AI reliance at which the reliance signal maxes out: e.g. half
 // the submission written by AI, or most of it built on AI ideas and wording.
 const RELIANCE_FULL = 0.5;
+
+// Highest score a submission can have when comprehension is the only signal.
+// Set to Infinity to bring back "a failed quiz alone goes to review".
+export const QUIZ_ALONE_CAP = REVIEW_THRESHOLD - 1;
 
 
 export type SignalKey = keyof typeof WEIGHTS;
@@ -116,7 +124,8 @@ export function scoreSubmission(input: {
     policy: policySignal(input.quiz),
     comprehension: comprehensionSignal(input.comprehension),
   };
-  const score = Math.min(
+  const quizAlone = signals.reliance.value === 0 && signals.policy.value === 0;
+  const raw = Math.min(
     100,
     Math.round(
       signals.reliance.value * WEIGHTS.reliance +
@@ -124,9 +133,11 @@ export function scoreSubmission(input: {
         signals.comprehension.value * WEIGHTS.comprehension
     )
   );
+  const score = quizAlone ? Math.min(raw, QUIZ_ALONE_CAP) : raw;
   // Any single signal at its maximum also sends the submission to review, so
-  // one clear issue is never hidden just because the others are quiet.
-  const anyMaxed = Object.values(signals).some((s) => s.value >= 1);
+  // one clear issue is never hidden just because the others are quiet. A
+  // maxed comprehension check only counts once another signal is present.
+  const anyMaxed = quizAlone ? false : Object.values(signals).some((s) => s.value >= 1);
   return {
     version: SCORING_VERSION,
     score,
@@ -149,8 +160,11 @@ export function scoreLevers(card: ScoreCard): { levers: ScoreLever[]; scoreIfAll
   const total = rel.paragraphs.reduce((n, p) => n + p.words, 0) || 1;
   const other =
     card.signals.policy.value * WEIGHTS.policy + card.signals.comprehension.value * WEIGHTS.comprehension;
-  const scoreAt = (reliance: number) =>
-    Math.min(100, Math.round(Math.min(1, Math.max(0, reliance) / RELIANCE_FULL) * WEIGHTS.reliance + other));
+  const scoreAt = (reliance: number) => {
+    const r = Math.min(1, Math.max(0, reliance) / RELIANCE_FULL);
+    const raw = Math.min(100, Math.round(r * WEIGHTS.reliance + other));
+    return r === 0 && card.signals.policy.value === 0 ? Math.min(raw, QUIZ_ALONE_CAP) : raw;
+  };
   const flagged = rel.paragraphs.filter((p) => p.level !== "none" && !p.disclosed);
   const levers = flagged
     .map((p) => {

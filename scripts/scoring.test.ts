@@ -192,9 +192,16 @@ t("weights: one weak answer alone = 23, no review", () => {
   assert.equal(c.needsReview, false);
 });
 
-t("weights: both answers weak alone = 45, review", () => {
+t("v3.2: both answers weak alone is held under the line, no review", () => {
   const c = scoreSubmission({ quiz: base, submissionText: own, transcript, comprehension: weak(2) });
-  assert.equal(c.score, 45);
+  assert.equal(c.score, 39);
+  assert.equal(c.signals.comprehension.points, 45);
+  assert.equal(c.needsReview, false);
+});
+
+t("v3.2: both answers weak + a minor policy concern still reaches review", () => {
+  const c = scoreSubmission({ quiz: { ...base, policy_concern: "Light AI rewording.", policy_severity: "minor" }, submissionText: own, transcript, comprehension: weak(2) });
+  assert.equal(c.score, 58);
   assert.equal(c.needsReview, true);
 });
 
@@ -363,3 +370,23 @@ t("unlabeled transcript falls back to the whole text", () => {
 });
 
 console.log(`\n${passed} scoring tests passed`);
+
+// ---------------- quiz timing: assignment time plus per-student extra time ----------------
+import { questionSeconds } from "../src/lib/quiz-integrity";
+
+t("quiz time: defaults reproduce the original 90 seconds", () => {
+  assert.equal(questionSeconds(undefined, undefined), 90);
+  assert.equal(questionSeconds(90, 0), 90);
+});
+
+t("quiz time: extra time is a percent of the assignment's time", () => {
+  assert.equal(questionSeconds(90, 50), 135);
+  assert.equal(questionSeconds(60, 100), 120);
+});
+
+t("quiz time: out-of-range values are clamped", () => {
+  assert.equal(questionSeconds(5, 0), 30);
+  assert.equal(questionSeconds(9999, 0), 600);
+  assert.equal(questionSeconds(90, 9999), 270);
+  assert.equal(questionSeconds(90, -20), 90);
+});

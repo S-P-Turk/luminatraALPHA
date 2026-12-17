@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/src/prisma/db";
 import { getCurrentTeacher } from "@/src/lib/current-teacher";
+import { MIN_SECONDS_PER_QUESTION, MAX_SECONDS_PER_QUESTION } from "@/src/lib/quiz-integrity";
 import { ensureRulesCard, confirmRules, applyRulesMode, CARD_USES, type RulesCard, type UseStance, type CardUse } from "@/src/lib/rules";
 
 export async function PATCH(
@@ -71,13 +72,35 @@ export async function PATCH(
 
   const openRaw = (body as { open?: unknown })?.open;
   const quizOpenRaw = (body as { quizOpen?: unknown })?.quizOpen;
-  if (typeof openRaw !== "boolean" && typeof quizOpenRaw !== "boolean") {
-    return NextResponse.json({ error: "Send open and/or quizOpen as a boolean." }, { status: 400 });
+  const lockdownRaw = (body as { quizLockdown?: unknown })?.quizLockdown;
+  const secondsRaw = (body as { quizSecondsPerQuestion?: unknown })?.quizSecondsPerQuestion;
+  if (
+    typeof openRaw !== "boolean" &&
+    typeof quizOpenRaw !== "boolean" &&
+    typeof lockdownRaw !== "boolean" &&
+    secondsRaw === undefined
+  ) {
+    return NextResponse.json({ error: "Send open, quizOpen, quizLockdown or quizSecondsPerQuestion." }, { status: 400 });
   }
 
-  const patch: { open?: boolean; quizOpen?: boolean } = {};
+  const patch: { open?: boolean; quizOpen?: boolean; quizLockdown?: boolean; quizSecondsPerQuestion?: number } = {};
   if (typeof openRaw === "boolean") patch.open = openRaw;
   if (typeof quizOpenRaw === "boolean") patch.quizOpen = quizOpenRaw;
+  if (typeof lockdownRaw === "boolean") patch.quizLockdown = lockdownRaw;
+  if (secondsRaw !== undefined) {
+    const n = Number(secondsRaw);
+    if (!Number.isInteger(n) || n < MIN_SECONDS_PER_QUESTION || n > MAX_SECONDS_PER_QUESTION) {
+      return NextResponse.json(
+        { error: `Time per question must be a whole number from ${MIN_SECONDS_PER_QUESTION} to ${MAX_SECONDS_PER_QUESTION} seconds.` },
+        { status: 400 }
+      );
+    }
+    patch.quizSecondsPerQuestion = n;
+  }
+  // Changing conditions mid-quiz would give students different rules.
+  if ((patch.quizLockdown !== undefined || patch.quizSecondsPerQuestion !== undefined) && assignment.quizOpen && patch.quizOpen !== false) {
+    return NextResponse.json({ error: "Stop the quiz before changing its settings." }, { status: 409 });
+  }
 
   const updated = await db.orm.public.Assignment.where({ id: assignmentId }).update(patch);
   // Opening an older assignment that never got a rules card writes one, so

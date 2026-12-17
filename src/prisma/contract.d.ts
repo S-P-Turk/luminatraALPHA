@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'53cadc7dd65d2bb43709e66da3de58294d0f8450874f2d09569e2681ad07d8e9'>;
+  StorageHashBase<'14866b8cc40b43ecc87a0088e1d6b8ff1902785ca54b8ccc49de3d1906e7187d'>;
 export type ExecutionHash =
   ExecutionHashBase<'adf8dcd0bff9c62abe5dcc7114028c6c9e6428ba78e33e459e8072f315159fe6'>;
 export type ProfileHash =
@@ -329,7 +329,9 @@ export namespace Models {
     id: FieldOutputTypes['public']['Assignment']['id'];
     instructions: FieldOutputTypes['public']['Assignment']['instructions'];
     open: FieldOutputTypes['public']['Assignment']['open'];
+    quizLockdown: FieldOutputTypes['public']['Assignment']['quizLockdown'];
     quizOpen: FieldOutputTypes['public']['Assignment']['quizOpen'];
+    quizSecondsPerQuestion: FieldOutputTypes['public']['Assignment']['quizSecondsPerQuestion'];
     rulesCard: FieldOutputTypes['public']['Assignment']['rulesCard'];
     title: FieldOutputTypes['public']['Assignment']['title'];
     class: public_Class;
@@ -353,6 +355,7 @@ export namespace Models {
   export type public_Enrollment = {
     classId: FieldOutputTypes['public']['Enrollment']['classId'];
     createdAt: FieldOutputTypes['public']['Enrollment']['createdAt'];
+    extraTimePercent: FieldOutputTypes['public']['Enrollment']['extraTimePercent'];
     id: FieldOutputTypes['public']['Enrollment']['id'];
     studentEmail: FieldOutputTypes['public']['Enrollment']['studentEmail'];
     studentName: FieldOutputTypes['public']['Enrollment']['studentName'];
@@ -612,6 +615,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly quizLockdown: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
                 readonly quizOpen: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
@@ -619,6 +632,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly quizSecondsPerQuestion: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 90>;
                   };
                   readonly many: false;
                 };
@@ -754,6 +777,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly extraTimePercent: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
                   readonly many: false;
                 };
                 readonly id: {
@@ -1354,9 +1387,17 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly quizLockdown: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly quizOpen: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly quizSecondsPerQuestion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly rulesCard: {
                 readonly nullable: true;
@@ -1401,7 +1442,9 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly instructions: { readonly column: 'instructions' };
                 readonly open: { readonly column: 'open' };
+                readonly quizLockdown: { readonly column: 'quizLockdown' };
                 readonly quizOpen: { readonly column: 'quizOpen' };
+                readonly quizSecondsPerQuestion: { readonly column: 'quizSecondsPerQuestion' };
                 readonly rulesCard: { readonly column: 'rulesCard' };
                 readonly title: { readonly column: 'title' };
               };
@@ -1517,6 +1560,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly extraTimePercent: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1550,6 +1597,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly classId: { readonly column: 'classId' };
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly extraTimePercent: { readonly column: 'extraTimePercent' };
                 readonly id: { readonly column: 'id' };
                 readonly studentEmail: { readonly column: 'studentEmail' };
                 readonly studentName: { readonly column: 'studentName' };

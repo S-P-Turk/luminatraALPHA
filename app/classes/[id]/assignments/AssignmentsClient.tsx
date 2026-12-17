@@ -16,6 +16,8 @@ type Assignment = {
   instructions: string;
   open: boolean;
   quizOpen: boolean;
+  quizLockdown?: boolean;
+  quizSecondsPerQuestion?: number;
   createdAt: string;
   rulesCard?: { uses?: Partial<Record<CardUse, UseStance>>; allowed: string[]; notAllowed: string[]; disclose: string; gaps: string[]; confirmedByTeacher?: boolean; mode?: RulesMode } | null;
 };
@@ -164,6 +166,31 @@ export default function AssignmentsClient() {
             : `Quiz stopped. Students won't see it until you activate it again.`
         );
       }
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function saveQuizSettings(a: Assignment, change: { quizLockdown?: boolean; quizSecondsPerQuestion?: number }) {
+    setTogglingId(a.id);
+    try {
+      const res = await fetch(`/api/classes/${params.id}/assignments/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(change),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return toast(data.error ?? "Couldn't save the quiz settings.", "error");
+      setAssignments((prev) =>
+        prev
+          ? prev.map((x) =>
+              x.id === a.id
+                ? { ...x, quizLockdown: data.assignment.quizLockdown, quizSecondsPerQuestion: data.assignment.quizSecondsPerQuestion }
+                : x
+            )
+          : prev
+      );
+      toast("Quiz settings saved.");
     } finally {
       setTogglingId(null);
     }
@@ -475,11 +502,38 @@ export default function AssignmentsClient() {
                 {a.rulesCard && a.rulesCard.gaps.length > 0 && (
                   <div style={{ fontSize: 13, color: "#B8822F", marginTop: 6 }}>
                     <strong>{a.rulesCard.mode === "custom" ? "Left as \"not sure\":" : "Your syllabus doesn\u2019t say:"}</strong>
+                    <span style={{ color: colors.muted }}> A note for you, not a flag on any student. Answer these under &ldquo;AI rules for this assignment&rdquo; below.</span>
                     <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>
                       {a.rulesCard.gaps.map((g) => <li key={g}>{g.replace(/^(it )?doesn[’']t say /i, "")}</li>)}
                     </ul>
                   </div>
                 )}
+                <div style={{ fontSize: 12, color: colors.muted, marginTop: 8, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
+                  <span style={{ fontWeight: 600 }}>Quiz settings</span>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    Time per question
+                    <select
+                      value={a.quizSecondsPerQuestion ?? 90}
+                      disabled={a.quizOpen || togglingId === a.id}
+                      onChange={(e) => void saveQuizSettings(a, { quizSecondsPerQuestion: Number(e.target.value) })}
+                      style={{ fontSize: 12, padding: "3px 6px", border: `1px solid ${colors.cardBorder}`, borderRadius: 6, background: "#fff" }}
+                    >
+                      {[...new Set([30, 60, 90, 120, 180, 300, a.quizSecondsPerQuestion ?? 90])].sort((x, y) => x - y).map((n) => (
+                        <option key={n} value={n}>{n} seconds</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label style={{ display: "flex", alignItems: "center", gap: 6 }} title="Full screen, no pasting, and a record of every time the student leaves the page.">
+                    <input
+                      type="checkbox"
+                      checked={a.quizLockdown !== false}
+                      disabled={a.quizOpen || togglingId === a.id}
+                      onChange={(e) => void saveQuizSettings(a, { quizLockdown: e.target.checked })}
+                    />
+                    Lockdown
+                  </label>
+                  {a.quizOpen && <span>Stop the quiz to change these.</span>}
+                </div>
                 {a.rulesCard && (
                   <details style={{ fontSize: 13, marginTop: 6 }}>
                     <summary style={{ cursor: "pointer", color: colors.muted }}>Rules students see before they start</summary>

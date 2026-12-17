@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { toast } from "./Toaster";
 import { Spinner } from "./Spinner";
 
-type RosterStudent = { name: string; email: string; joinedAt: string; hasPassword: boolean };
+type RosterStudent = { name: string; email: string; joinedAt: string; hasPassword: boolean; extraTimePercent: number };
+
+const EXTRA_TIME_OPTIONS = [0, 25, 50, 100, 150, 200];
 
 // Students in a class, with a password reset for when someone forgets theirs.
 export function ClassRoster({ classId }: { classId: string }) {
@@ -18,6 +20,23 @@ export function ClassRoster({ classId }: { classId: string }) {
       .then((d) => setStudents(d.students))
       .catch(() => setStudents([]));
   }, [classId]);
+
+  async function setExtraTime(email: string, name: string, percent: number) {
+    const before = students?.find((s) => s.email === email)?.extraTimePercent ?? 0;
+    setStudents((prev) => prev?.map((s) => (s.email === email ? { ...s, extraTimePercent: percent } : s)) ?? prev);
+    const res = await fetch(`/api/classes/${classId}/students/extra-time`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, percent }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setStudents((prev) => prev?.map((s) => (s.email === email ? { ...s, extraTimePercent: before } : s)) ?? prev);
+      toast(d.error ?? "Couldn't save extra time.", "error");
+      return;
+    }
+    toast(percent ? `${name} gets +${percent}% time on quizzes.` : `${name} gets the normal quiz time.`);
+  }
 
   async function reset(email: string, name: string) {
     setResetting(email);
@@ -47,7 +66,8 @@ export function ClassRoster({ classId }: { classId: string }) {
       </h2>
       <p style={{ margin: "4px 0 12px", fontSize: 13, color: "var(--lum-muted)" }}>
         Students join with your class code. If one forgets their password, reset it here — they&apos;ll create a new
-        one the next time they sign in, so ask them to sign in right away.
+        one the next time they sign in, so ask them to sign in right away. Extra time applies to every quiz that
+        student starts from now on.
       </p>
       {students === null && <div style={{ fontSize: 13, color: "var(--lum-muted)" }}>Loading…</div>}
       {students?.length === 0 && (
@@ -74,6 +94,19 @@ export function ClassRoster({ classId }: { classId: string }) {
                 {!s.hasPassword && " · no password yet"}
               </div>
             </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--lum-muted)", flexShrink: 0 }}>
+              Extra time
+              <select
+                value={s.extraTimePercent}
+                onChange={(e) => void setExtraTime(s.email, s.name, Number(e.target.value))}
+                aria-label={`Extra quiz time for ${s.name}`}
+                style={{ fontSize: 12, padding: "4px 6px", border: "1px solid var(--lum-border-strong)", borderRadius: 6, background: "#fff" }}
+              >
+                {EXTRA_TIME_OPTIONS.map((p) => (
+                  <option key={p} value={p}>{p === 0 ? "None" : `+${p}%`}</option>
+                ))}
+              </select>
+            </label>
             {s.hasPassword &&
               (confirming === s.email ? (
                 <span style={{ display: "flex", gap: 6, flexShrink: 0 }}>
