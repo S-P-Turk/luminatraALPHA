@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/src/prisma/db";
 import { getCurrentTeacher } from "@/src/lib/current-teacher";
+import { DEMO_BLOCKED, isDemoTeacher } from "@/src/lib/demo";
 
 export async function PATCH(request: Request, ctx: RouteContext<"/api/classes/[id]">) {
   const teacher = await getCurrentTeacher();
@@ -24,6 +25,9 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/classes/[i
   const quizOpenRaw = (body as { quizOpen?: unknown })?.quizOpen;
   const joinCodeRaw = (body as { joinCode?: unknown })?.joinCode;
 
+  if (joinCodeRaw !== undefined && isDemoTeacher(teacher.email)) {
+    return NextResponse.json({ error: DEMO_BLOCKED }, { status: 403 });
+  }
   if (quizOpenRaw === undefined && joinCodeRaw === undefined) {
     return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
   }
@@ -78,6 +82,8 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/classes/[i
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/classes/[id]">) {
   const teacher = await getCurrentTeacher();
   if (!teacher) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+
+  if (isDemoTeacher(teacher.email)) return NextResponse.json({ error: DEMO_BLOCKED }, { status: 403 });
 
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id)) return NextResponse.json({ error: "Invalid class id." }, { status: 400 });

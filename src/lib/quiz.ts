@@ -3,9 +3,8 @@ import { callClaude, MODELS } from "./ai";
 import { numberedParagraphs, splitParagraphs } from "./paragraphs";
 
 
-// Kept identical in spirit to the original app/api/generate-quiz prototype
-// prompt — pulled out here so the real student-submission flow and the
-// /dev/quiz-test page can both generate a quiz the same way.
+// The quiz-generation prompt and logic, shared by the real student-submission
+// flow and the admin test lab.
 const SYSTEM_PROMPT = `You are part of an academic integrity tool. A student has submitted three things:
 1. A transcript of their AI conversation(s) while working on an assignment.
 2. The course syllabus, which states the professor's rules for AI use on this assignment.

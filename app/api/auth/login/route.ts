@@ -5,6 +5,7 @@ import { TEACHER_COOKIE, isValidEmail } from "@/src/lib/auth";
 import { hashPassword, passwordProblem, verifyPassword } from "@/src/lib/password";
 import { signSession, SESSION_COOKIE_OPTIONS } from "@/src/lib/session";
 import { isStudentEmail, teacherOwnsClasses, WRONG_ROLE } from "@/src/lib/roles";
+import { checkTeacherInvite } from "@/src/lib/teacher-signup";
 
 // Teacher sign-in with email + password. A teacher with no password yet
 // (new, or an account from before passwords) creates one here.
@@ -29,6 +30,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "That password isn't right." }, { status: 401 });
     }
   } else {
+    // First password for this email: an account that doesn't exist yet, or
+    // one with no password (reset). Needs the invitation code.
+    const invite = checkTeacherInvite(body?.inviteCode);
+    if (!invite.ok) return NextResponse.json({ error: invite.error }, { status: 403 });
     const problem = passwordProblem(password);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     const passwordHash = await hashPassword(password);

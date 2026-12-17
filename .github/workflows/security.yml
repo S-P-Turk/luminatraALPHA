@@ -1,0 +1,51 @@
+name: Checks and security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 9 * * 1" # weekly, Monday
+
+# Read-only by default; nothing here can push or change the repo.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npx tsx scripts/scoring.test.ts
+      - run: npx tsx scripts/security.test.ts
+      # Known client-component warnings are tracked in CLAUDE.md; report, don't block.
+      - run: npx eslint app src scripts
+        continue-on-error: true
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Fails on critical advisories. One known high advisory remains in `tar`,
+      # pulled in by the Prisma CLI's build tooling (fix needs tar 8, which the
+      # Prisma toolchain doesn't support yet); it never extracts untrusted
+      # archives here. Dependabot will open a PR when upstream moves. Tighten
+      # this to `high` once that's resolved.
+      - run: npm audit --audit-level=critical

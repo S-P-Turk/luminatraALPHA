@@ -42,6 +42,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/student/ass
   if (!Array.isArray(answers) || !answers.every((a) => typeof a === "string")) {
     return NextResponse.json({ error: "answers must be a list of strings." }, { status: 400 });
   }
+  if (answers.length > 10 || answers.some((a) => a.length > 2000)) {
+    return NextResponse.json({ error: "Keep each answer under 2,000 characters." }, { status: 400 });
+  }
 
   // How the quiz was taken. Time comes from the server's clock; the rest is
   // what the page observed, capped and cleaned. Context for the teacher only.
