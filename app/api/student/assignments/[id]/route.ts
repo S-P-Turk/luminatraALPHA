@@ -3,6 +3,7 @@ import { db } from "@/src/prisma/db";
 import { getCurrentStudentSession } from "@/src/lib/student-auth";
 import { forStudent } from "@/src/lib/grading";
 import { ensureQuizQuestions, ANALYZING, ANALYSIS_FAILED } from "@/src/lib/analyze";
+import { questionSeconds } from "@/src/lib/quiz-integrity";
 import { ensureRulesCard, rulesForStudent } from "@/src/lib/rules";
 
 export const maxDuration = 60;
@@ -82,6 +83,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/student/ass
       instructions: assignment.instructions,
       open: assignment.open,
       quizOpen: assignment.quizOpen,
+      quizSecondsPerQuestion: questionSeconds(assignment.quizSecondsPerQuestion, enrollment.extraTimePercent),
+      quizLockdown: assignment.quizLockdown !== false,
     },
     submission: visibleSubmission ? forStudent(visibleSubmission) : null,
   });

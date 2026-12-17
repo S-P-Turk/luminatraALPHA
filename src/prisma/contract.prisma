@@ -43,6 +43,10 @@ model Assignment {
   // Separate from `open`: students can submit while the quiz stays locked;
   // the comprehension quiz only appears once the teacher activates it.
   quizOpen     Boolean      @default(false)
+  // Quiz conditions the teacher can change. Defaults match the original
+  // behavior: lockdown on, 90 seconds per question.
+  quizLockdown Boolean      @default(true)
+  quizSecondsPerQuestion Int @default(90)
   // Plain-language AI rules for this assignment, generated from the syllabus
   // and instructions. Null until first generated; cleared when either changes.
   rulesCard    Json?
@@ -60,6 +64,8 @@ model Enrollment {
   classId      Int
   studentName  String
   studentEmail String
+  // Extra quiz time for this student, as a percent of the normal time (accommodations).
+  extraTimePercent Int   @default(0)
   createdAt    DateTime @default(now()) @onCreate(now())
 
   @@unique([classId, studentEmail])

@@ -14,7 +14,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/classes/[id
   const enrollments = await db.orm.public.Enrollment
     .where({ classId })
     .orderBy((e) => e.createdAt.asc())
-    .select("studentName", "studentEmail", "createdAt")
+    .select("studentName", "studentEmail", "createdAt", "extraTimePercent")
     .all();
 
   const students = [];
@@ -25,6 +25,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/classes/[id
       email: e.studentEmail,
       joinedAt: e.createdAt,
       hasPassword: Boolean(account?.passwordHash),
+      extraTimePercent: e.extraTimePercent ?? 0,
     });
   }
   return NextResponse.json({ students });

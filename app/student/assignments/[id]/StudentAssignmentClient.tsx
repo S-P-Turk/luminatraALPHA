@@ -83,7 +83,7 @@ type Submission = {
 type Detail = {
   class: { id: number; name: string };
   rules: Rules | null;
-  assignment: { id: number; title: string; instructions: string; open: boolean; quizOpen: boolean };
+  assignment: { id: number; title: string; instructions: string; open: boolean; quizOpen: boolean; quizSecondsPerQuestion?: number; quizLockdown?: boolean };
   submission: Submission | null;
 };
 
@@ -526,6 +526,8 @@ function AssignmentView({ id }: { id: string }) {
             <LockedQuiz
               assignmentId={params.id}
               questions={submission.quiz.quiz}
+              secondsPerQuestion={detail.assignment.quizSecondsPerQuestion}
+              lockdown={detail.assignment.quizLockdown}
               alreadyStarted={!!(submission as { quizIntegrity?: { startedAt?: string } | null }).quizIntegrity?.startedAt}
               saving={savingAnswers}
               onSubmit={submitQuiz}

@@ -20,6 +20,10 @@ type Props = {
   assignmentId: string;
   questions: { question: string }[];
   alreadyStarted: boolean;
+  /** Seconds per question for this student (assignment time plus any extra time). */
+  secondsPerQuestion?: number;
+  /** False when the teacher turned lockdown off: timed and one question at a time, but no full screen or leave tracking. */
+  lockdown?: boolean;
   saving: boolean;
   onSubmit: (answers: string[], integrity: ReportedIntegrity) => Promise<void>;
 };
@@ -28,8 +32,11 @@ const ink = "#1F1D1A";
 const muted = "#6B665C";
 const amber = "#A86A12";
 
-export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, onSubmit }: Props) {
+export function LockedQuiz({ assignmentId, questions, alreadyStarted, secondsPerQuestion, lockdown: lockdownProp = true, saving, onSubmit }: Props) {
   const n = questions.length;
+  // The server's numbers win once the quiz starts; the props only fill the intro text.
+  const [secs, setSecs] = useState(secondsPerQuestion ?? SECONDS_PER_QUESTION);
+  const [lockdown, setLockdown] = useState(lockdownProp);
   const [phase, setPhase] = useState<"intro" | "running" | "done">("intro");
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>(() => questions.map(() => ""));
@@ -77,8 +84,8 @@ export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, on
     setIndex(index + 1);
     questionStart.current = t0;
     setNow(t0);
-    setDeadline(t0 + SECONDS_PER_QUESTION * 1000);
-  }, [index, n, finish]);
+    setDeadline(t0 + secs * 1000);
+  }, [index, n, finish, secs]);
 
   async function start() {
     setStarting(true);
@@ -90,22 +97,28 @@ export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, on
         setError(d.error ?? "Couldn't start the quiz.");
         return;
       }
+      const perQ = Number(d.secondsPerQuestion) > 0 ? Number(d.secondsPerQuestion) : SECONDS_PER_QUESTION;
+      const locked = d.lockdown !== false;
+      setSecs(perQ);
+      setLockdown(locked);
       // Full screen where the browser allows it (iPhone Safari doesn't).
-      try {
-        await document.documentElement.requestFullscreen?.();
-        log.current.fullscreen = !!document.fullscreenElement;
-      } catch {
-        log.current.fullscreen = false;
+      if (locked) {
+        try {
+          await document.documentElement.requestFullscreen?.();
+          log.current.fullscreen = !!document.fullscreenElement;
+        } catch {
+          log.current.fullscreen = false;
+        }
       }
       // The server's clock is the official one: resume where time says.
       const elapsed = Number(d.elapsedSeconds) || 0;
-      const startIndex = Math.floor(elapsed / SECONDS_PER_QUESTION);
+      const startIndex = Math.floor(elapsed / perQ);
       if (startIndex >= n) {
         setPhase("running");
         void finish();
         return;
       }
-      const left = SECONDS_PER_QUESTION - (elapsed % SECONDS_PER_QUESTION);
+      const left = perQ - (elapsed % perQ);
       const t0 = Date.now();
       setIndex(startIndex);
       questionStart.current = t0;
@@ -141,7 +154,7 @@ export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, on
 
   // Watch for leaving the page, the window, or full screen.
   useEffect(() => {
-    if (phase !== "running") return;
+    if (phase !== "running" || !lockdown) return;
     const onVisibility = () => {
       if (document.visibilityState === "hidden") leave("tab");
     };
@@ -166,9 +179,10 @@ export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, on
       document.removeEventListener("fullscreenchange", onFullscreen);
       window.removeEventListener("beforeunload", onBeforeUnload);
     };
-  }, [phase, leave]);
+  }, [phase, leave, lockdown]);
 
   const block = (e: React.SyntheticEvent) => {
+    if (!lockdown) return;
     e.preventDefault();
     if (e.type === "paste" || e.type === "drop") {
       log.current.pasteAttempts++;
@@ -186,10 +200,11 @@ export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, on
           </p>
         </div>
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7, color: ink }}>
-          <li>The quiz opens in full screen, one question at a time.</li>
-          <li>You have {SECONDS_PER_QUESTION} seconds per question. When time runs out, it moves on with what you typed.</li>
-          <li>You can&apos;t go back to an earlier question, and pasting is turned off.</li>
-          <li>Stay on this page. If you switch tabs or apps, or leave full screen, your teacher will see it.</li>
+          {lockdown && <li>The quiz opens in full screen, one question at a time.</li>}
+          {!lockdown && <li>One question at a time.</li>}
+          <li>You have {secs} seconds per question. When time runs out, it moves on with what you typed.</li>
+          <li>You can&apos;t go back to an earlier question{lockdown ? ", and pasting is turned off" : ""}.</li>
+          {lockdown && <li>Stay on this page. If you switch tabs or apps, or leave full screen, your teacher will see it.</li>}
         </ul>
         {alreadyStarted && (
           <div style={{ fontSize: 13, color: amber }}>
@@ -237,7 +252,7 @@ export function LockedQuiz({ assignmentId, questions, alreadyStarted, saving, on
               </span>
             </div>
             <div style={{ height: 4, background: "#EEEAE1", borderRadius: 2, overflow: "hidden" }}>
-              <div style={{ height: "100%", width: `${(left / SECONDS_PER_QUESTION) * 100}%`, background: left <= 15 ? "#A0442C" : ink, transition: "width 0.25s linear" }} />
+              <div style={{ height: "100%", width: `${(left / secs) * 100}%`, background: left <= 15 ? "#A0442C" : ink, transition: "width 0.25s linear" }} />
             </div>
             <div style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.4, color: ink }}>{questions[index].question}</div>
             <textarea
