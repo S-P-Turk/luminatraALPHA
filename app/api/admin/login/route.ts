@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE, adminConfigured, checkAdminPassword } from "@/src/lib/admin-auth";
+import { ADMIN_COOKIE, ADMIN_SESSION_SECONDS, adminConfigured, checkAdminPassword } from "@/src/lib/admin-auth";
 
 export async function POST(request: Request) {
   if (!adminConfigured()) {
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     secure: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 30,
+    maxAge: ADMIN_SESSION_SECONDS,
   });
   return res;
 }

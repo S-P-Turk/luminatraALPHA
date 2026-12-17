@@ -19,7 +19,11 @@ export function signSession(payload: object): string {
   return `${data}.${mac(data)}`;
 }
 
-export function readSession<T>(token: string | undefined): T | null {
+// Sessions expire on the server, not just in the browser: a copied cookie
+// stops working after this long even if the browser keeps it.
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14; // 14 days
+
+export function readSession<T>(token: string | undefined, maxAgeSeconds: number = SESSION_MAX_AGE_SECONDS): T | null {
   if (!token) return null;
   const dot = token.lastIndexOf(".");
   if (dot <= 0) return null;
@@ -35,7 +39,10 @@ export function readSession<T>(token: string | undefined): T | null {
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
-    return JSON.parse(Buffer.from(data, "base64url").toString()) as T;
+    const payload = JSON.parse(Buffer.from(data, "base64url").toString()) as T & { iat?: unknown };
+    // Every token we sign carries iat; one without it (or an old one) is rejected.
+    if (typeof payload.iat !== "number" || Date.now() - payload.iat > maxAgeSeconds * 1000 || payload.iat > Date.now() + 60_000) return null;
+    return payload as T;
   } catch {
     return null;
   }
@@ -46,5 +53,5 @@ export const SESSION_COOKIE_OPTIONS = {
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
-  maxAge: 60 * 60 * 24 * 30, // 30 days
+  maxAge: SESSION_MAX_AGE_SECONDS,
 };

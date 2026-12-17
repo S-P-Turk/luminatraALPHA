@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/src/prisma/db";
 import { getCurrentTeacher } from "@/src/lib/current-teacher";
 import { withAiContext } from "@/src/lib/ai";
+import { DEMO_BLOCKED, isDemoTeacher } from "@/src/lib/demo";
 import { generateAssignmentSuggestions } from "@/src/lib/assignment-suggestions";
 
 // Reads this class's syllabus and proposes assignments (title + what it
@@ -12,6 +13,10 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/classes/[i
   const teacher = await getCurrentTeacher();
   if (!teacher) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  }
+
+  if (isDemoTeacher(teacher.email)) {
+    return NextResponse.json({ error: DEMO_BLOCKED }, { status: 403 });
   }
 
   const { id: idParam } = await ctx.params;

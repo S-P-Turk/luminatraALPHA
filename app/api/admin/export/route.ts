@@ -1,23 +1,15 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { db } from "@/src/prisma/db";
 import { isAdmin } from "@/src/lib/admin-auth";
 
 // Read-only export of recent submissions with their full analysis, for
-// debugging the model. Allowed for a signed-in admin, or with the
-// EXPORT_TOKEN query parameter when that env var is set (remove the env var
-// to turn token access off). Never writes anything.
-function tokenOk(given: string | null): boolean {
-  const real = process.env.EXPORT_TOKEN;
-  if (!real || !given) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(real);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
+// debugging the model. Signed-in admin only: this is real student work, so
+// there is deliberately no token-in-the-URL access (URLs end up in logs and
+// browser history). Never writes anything.
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  if (!(await isAdmin()) && !tokenOk(url.searchParams.get("token"))) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   const limit = Math.min(50, Number(url.searchParams.get("limit") ?? 20) || 20);

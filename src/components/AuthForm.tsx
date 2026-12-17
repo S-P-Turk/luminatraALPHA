@@ -28,6 +28,7 @@ export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean })
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -44,6 +45,7 @@ export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean })
       setName("");
       setPassword("");
       setConfirm("");
+      setInviteCode("");
       setShow(false);
       setError(null);
       setLoading(false);
@@ -84,13 +86,14 @@ export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean })
     if (creating && password !== confirm) return setError("Those passwords don't match.");
     if (creating && password.length < 8) return setError("Use at least 8 characters.");
     if (step === "new" && role === "student" && !name.trim()) return setError("Enter your name.");
+    if (creating && role === "teacher" && !inviteCode.trim()) return setError("Enter your invitation code.");
 
     setLoading(true);
     try {
       const res = await fetch(role === "teacher" ? "/api/auth/login" : "/api/auth/student-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, name, creating }),
+        body: JSON.stringify({ email, password, name, creating, inviteCode }),
       });
       const data = await res.json();
       if (!res.ok) return setError(data.error ?? "Something went wrong.");
@@ -266,6 +269,24 @@ export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean })
                 <div style={{ fontSize: 12, color: "var(--lum-muted)", marginTop: 4 }}>At least 8 characters.</div>
               )}
             </div>
+            {creating && role === "teacher" && (
+              <div>
+                <label style={label} htmlFor="invite">
+                  Invitation code
+                </label>
+                <input
+                  id="invite"
+                  autoComplete="off"
+                  required
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  style={input}
+                />
+                <div style={{ fontSize: 12, color: "var(--lum-muted)", marginTop: 4 }}>
+                  Teacher accounts are by invitation during the pilot.
+                </div>
+              </div>
+            )}
             {creating && (
               <div>
                 <label style={label} htmlFor="confirm">
@@ -359,6 +380,7 @@ export function AuthForm({ role, demo = false }: { role: Role; demo?: boolean })
                 setStep("email");
                 setPassword("");
                 setConfirm("");
+                setInviteCode("");
                 setError(null);
               }}
               style={{ background: "none", border: "none", padding: 0, color: "var(--lum-muted)", fontSize: 13, cursor: "pointer" }}

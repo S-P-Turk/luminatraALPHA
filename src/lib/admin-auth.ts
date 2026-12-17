@@ -1,14 +1,23 @@
 import { cookies } from "next/headers";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { readSession, signSession } from "./session";
 
-// Admin access is separate from teacher login (which is email-only in this
-// prototype): the admin page spends API credits, so it requires the
-// ADMIN_PASSWORD set in the deployment's environment.
+// Admin access is separate from teacher login: the admin page spends API
+// credits and can read all student work, so it requires ADMIN_PASSWORD from
+// the deployment's environment.
+//
+// The cookie is a signed, expiring session (not a hash of the password), so
+// a copied cookie stops working after ADMIN_SESSION_SECONDS, and changing
+// ADMIN_PASSWORD or SESSION_SECRET signs the admin out everywhere.
 
 export const ADMIN_COOKIE = "lum_admin";
+export const ADMIN_SESSION_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
-function tokenFor(password: string): string {
-  return createHash("sha256").update(`luminatra-admin:${password}`).digest("hex");
+/** Keyed fingerprint of the password; ties a session to the current password. */
+function fingerprint(password: string): string {
+  return createHmac("sha256", process.env.SESSION_SECRET ?? "")
+    .update(`luminatra-admin-pw:${password}`)
+    .digest("base64url");
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -18,21 +27,23 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export function adminConfigured(): boolean {
-  return Boolean(process.env.ADMIN_PASSWORD);
+  return Boolean(process.env.ADMIN_PASSWORD && process.env.SESSION_SECRET);
 }
 
+/** The cookie value to set when the password is right, otherwise null. */
 export function checkAdminPassword(candidate: string): string | null {
   const real = process.env.ADMIN_PASSWORD;
-  if (!real || !safeEqual(tokenFor(candidate), tokenFor(real))) return null;
-  return tokenFor(real);
+  if (!real || !adminConfigured()) return null;
+  if (!safeEqual(fingerprint(candidate), fingerprint(real))) return null;
+  return signSession({ role: "admin", pw: fingerprint(real) });
 }
 
 export async function isAdmin(): Promise<boolean> {
   const real = process.env.ADMIN_PASSWORD;
-  if (!real) return false;
+  if (!real || !adminConfigured()) return false;
   const store = await cookies();
-  const got = store.get(ADMIN_COOKIE)?.value;
-  return Boolean(got) && safeEqual(got!, tokenFor(real));
+  const session = readSession<{ role?: string; pw?: string }>(store.get(ADMIN_COOKIE)?.value, ADMIN_SESSION_SECONDS);
+  return session?.role === "admin" && typeof session.pw === "string" && safeEqual(session.pw, fingerprint(real));
 }
 
 /** For admin API routes: a 401 response when not signed in as admin. */

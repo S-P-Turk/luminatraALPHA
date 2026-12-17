@@ -34,6 +34,8 @@ Live: https://luminatra-alpha.vercel.app (admin at `/admin`). Vercel deploys eve
 
 Env vars (values in Vercel, never commit them): `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ADMIN_PASSWORD`, `SESSION_SECRET`, optional `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK`.
 
+`TEACHER_INVITE_CODE` (required in production): the code a new teacher enters to create their password. With it unset in production nobody can create a teacher account (fail closed). Existing teachers with a password are unaffected. Sessions expire after 14 days (`SESSION_MAX_AGE_SECONDS`); the admin session after 7. Changing `ADMIN_PASSWORD` or `SESSION_SECRET` signs the admin out. The shared demo professor can't delete the demo class, change its join code, or call AI suggestions (`isDemoTeacher` in `src/lib/demo.ts`). `/api/admin/export` is admin-session only (no URL token).
+
 ## Testing
 
 - `scripts/eval/`: 72-case student test set (`src/lib/eval/cases.ts`; history, biology, philosophy, CS, calculus, statistics), runnable from the admin test lab or CLI. History: v1 93%, v3 31/31 decisions & 24/29 reliance labels, v3.1 replay 29/29. **A fresh live run of v3.1 has not been done.**
@@ -61,6 +63,7 @@ Backlog ideas the founder picked: "who said it first" (idea provenance in the tr
 
 ## Conventions
 
-- Commit to `main` and push; Vercel deploys. Check the deploy with the Vercel tools.
+- Ship changes as pull requests from a branch; pushing straight to `main` is blocked. Merging to `main` deploys to Vercel. Check the deploy with the Vercel tools.
+- Security checks: `npx tsx scripts/security.test.ts` (sessions, admin cookie, teacher invite gate). CI (`.github/workflows/security.yml`) runs typecheck, both test files and a production-dependency audit.
 - End commit messages with the attribution lines your environment specifies.
 - Lint: the `setState` / load-before-declared warnings in client components are a pre-existing pattern; don't churn them.

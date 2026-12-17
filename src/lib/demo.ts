@@ -11,6 +11,11 @@ export { DEMO_SIGN_IN } from "./demo-flag";
 
 export const TEACHER_EMAIL = "exampleprofessor@nowhere.edu";
 export const STUDENT_EMAIL = "examplestudent@nowhere.edu";
+
+/** The shared demo professor: anyone on the internet can sign in as them, so
+ *  they must not be able to delete the shared class or change its join code. */
+export const isDemoTeacher = (email: string) => email === TEACHER_EMAIL;
+export const DEMO_BLOCKED = "That isn't available in the demo account.";
 export const STUDENT_NAME = "Example Student";
 export const CLASS_NAME = "WR 152 · Beyond Human Hands: The Rise of AI-Infused Creations";
 
